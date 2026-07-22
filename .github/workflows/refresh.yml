@@ -1,0 +1,13 @@
+name: Refresh RSS feeds
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger feed refresh
+        run: curl -sf -X POST https://rss-reader.itsmyworks.workers.dev/api/feeds/refresh

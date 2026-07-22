@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RSS Reader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0d1117;
+      --card-bg:     #161b22;
+      --border:      #21262d;
+      --border2:     #30363d;
+      --accent:      #f0a500;
+      --accent-dim:  #b07800;
+      --text:        #c9d1d9;
+      --text-dim:    #8b949e;
+      --error:       #f85149;
+      --radius:      8px;
+    }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* ── Header ── */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(13,17,23,.96);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .logo {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: .06em;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .header-actions { display: flex; gap: 8px; }
+
+    /* ── Buttons ── */
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 13px;
+      transition: background .12s, color .12s, border-color .12s, opacity .12s;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+      font-weight: 700;
+    }
+    .btn-primary:hover { background: #ffc107; }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--border2);
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--text-dim); }
+
+    .btn-secondary {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #2d333b; }
+
+    .btn-icon {
+      background: transparent;
+      color: var(--text-dim);
+      border: none;
+      padding: 2px 8px;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .btn-icon:hover { color: var(--error); }
+
+    /* ── Status bar ── */
+    .statusbar {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+    }
+    .statusbar .accent { color: var(--accent); font-weight: 700; }
+    .err-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .err-badge {
+      background: rgba(248,81,73,.12);
+      border: 1px solid rgba(248,81,73,.35);
+      color: var(--error);
+      padding: 2px 9px;
+      border-radius: 12px;
+      font-size: 11px;
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: default;
+    }
+
+    /* ── Main / cards ── */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 16px 48px;
+    }
+
+    .card {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 14px;
+      margin-bottom: 5px;
+      transition: border-color .15s;
+    }
+    .card:hover { border-color: #444c56; }
+
+    .feed-badge {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(240,165,0,.12);
+      color: var(--accent);
+      border: 1px solid rgba(240,165,0,.28);
+      padding: 2px 7px;
+      border-radius: 10px;
+      line-height: 1.5;
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-title {
+      flex: 1;
+      min-width: 0;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.55;
+      word-break: break-all;
+    }
+
+    .card-date {
+      flex-shrink: 0;
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-link {
+      flex-shrink: 0;
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 14px;
+      padding: 0 2px;
+      transition: color .12s;
+    }
+    .card-link:hover { color: var(--accent); }
+    .card-link-dead { opacity: .2; pointer-events: none; }
+
+    /* 6-digit number styles */
+    .num-link {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: underline;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      transition: color .12s;
+    }
+    .num-link:hover { color: #ffc107; }
+    .num-inactive {
+      color: var(--text-dim);
+      font-weight: 700;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      text-decoration: underline dotted;
+      cursor: not-allowed;
+    }
+
+    /* Spinner */
+    .spinner-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 64px 16px;
+      color: var(--text-dim);
+      font-size: 14px;
+    }
+    .spinner {
+      width: 26px;
+      height: 26px;
+      border: 3px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty-state {
+      text-align: center;
+      padding: 64px 16px;
+      color: var(--text-dim);
+    }
+
+    /* Fetch error panel */
+    .fetch-error-panel {
+      background: rgba(248,81,73,.07);
+      border: 1px solid rgba(248,81,73,.3);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      margin: 8px 0;
+    }
+    .fetch-error-title {
+      color: var(--error);
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+    .fetch-error-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .fetch-error-list li {
+      display: flex;
+      gap: 10px;
+      font-size: 12px;
+      align-items: baseline;
+    }
+    .fetch-error-url {
+      color: var(--text-dim);
+      white-space: nowrap;
+      min-width: 120px;
+      font-weight: 700;
+    }
+    .fetch-error-msg {
+      color: var(--error);
+      opacity: .85;
+    }
+    .fetch-error-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      border-top: 1px solid rgba(248,81,73,.2);
+      padding-top: 12px;
+      line-height: 1.7;
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.72);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0,0,0,.6);
+    }
+
+    .modal-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border2);
+      flex-shrink: 0;
+    }
+    .modal-hd h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border2) transparent;
+    }
+    .modal-body::-webkit-scrollbar { width: 5px; }
+    .modal-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      margin-bottom: 10px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      padding: 7px 11px;
+      background: rgba(240,165,0,.07);
+      border-left: 2px solid var(--accent-dim);
+      border-radius: 0 4px 4px 0;
+      margin-bottom: 10px;
+      line-height: 1.7;
+    }
+    .hint code {
+      font-family: 'Courier New', Courier, monospace;
+      background: rgba(240,165,0,.15);
+      padding: 0 4px;
+      border-radius: 3px;
+      color: var(--accent);
+    }
+
+    .list-empty {
+      font-size: 12px;
+      color: var(--text-dim);
+      padding: 4px 2px;
+      font-style: italic;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(22,27,34,.9);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 4px;
+    }
+    .setting-item-text {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text);
+      word-break: break-all;
+      min-width: 0;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .input-row input {
+      flex: 1;
+      min-width: 0;
+      background: #0d1117;
+      border: 1px solid var(--border2);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 7px 10px;
+      outline: none;
+      transition: border-color .12s;
+    }
+    .input-row input:focus { border-color: var(--accent); }
+    .input-row input::placeholder { color: #444c56; }
+
+    /* Search URL saved badge */
+    .saved-badge {
+      flex-shrink: 0;
+      color: #3fb950;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 0 4px;
+      align-self: center;
+    }
+
+    /* Search URL preview */
+    .search-preview {
+      margin-top: 8px;
+      padding: 7px 10px;
+      background: rgba(240,165,0,.06);
+      border: 1px solid rgba(240,165,0,.2);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-dim);
+      word-break: break-all;
+    }
+    .search-preview strong { color: var(--accent); }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+      .card {
+        flex-wrap: wrap;
+        gap: 6px 8px;
+      }
+      .card-date { order: 3; font-size: 10px; }
+      .card-link  { order: 2; margin-left: auto; }
+      .card-title { order: 1; width: 100%; }
+      .feed-badge { order: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ Header ═══ -->
+<header>
+  <div class="header-inner">
+    <h1 class="logo">⚡ RSS Reader</h1>
+    <div class="header-actions">
+      <button class="btn-ghost" id="btn-settings">⚙ 設定</button>
+      <button class="btn-primary" id="btn-refresh">↻ 全フィードを取得</button>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ Status bar ═══ -->
+<div class="statusbar">
+  <span><span id="s-count" class="accent">0</span>件 表示中</span>
+  <span id="s-muted">ミュート: 0件</span>
+  <span id="s-numcount" style="display:none"></span>
+  <span id="s-updated"></span>
+  <div id="s-errors" class="err-badges"></div>
+</div>
+
+<!-- ═══ Article list ═══ -->
+<main>
+  <div id="article-list">
+    <div class="empty-state">設定からフィードを追加し、「全フィードを取得」を押してください</div>
+  </div>
+</main>
+
+<!-- ═══ Settings modal ═══ -->
+<div id="modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-hd">
+      <h2>⚙ 設定</h2>
+      <button class="btn-icon" id="btn-close">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- RSS Feeds -->
+      <div>
+        <p class="section-title">RSS フィード URL</p>
+        <p class="hint">取得には rss2json / allorigins / corsproxy の3つのプロキシを順に試みます。サイト側でプロキシをブロックしている場合は取得できません（例: JRA公式RSS）。エラー内容は取得後に画面に表示されます。</p>
+        <div id="feeds-list"></div>
+        <div class="input-row">
+          <input type="url" id="in-feed" placeholder="https://example.com/feed.rss">
+          <button class="btn-secondary" id="btn-add-feed">追加</button>
+        </div>
+      </div>
+
+      <!-- Search URL -->
+      <div>
+        <p class="section-title">検索テンプレート URL</p>
+        <p class="hint">
+          <code>{NUMBER}</code> の部分が3桁または7桁の数字に置き換わります<br>
+          例: <code>https://example.com/search?q={NUMBER}</code><br>
+          入力した内容は自動保存されます
+        </p>
+        <div class="input-row">
+          <input type="text" id="in-search" placeholder="https://example.com/search?q={NUMBER}">
+          <span id="search-saved-badge" class="saved-badge" style="display:none">✓</span>
+        </div>
+        <div id="search-preview" class="search-preview" style="display:none"></div>
+      </div>
+
+      <!-- Mute words -->
+      <div>
+        <p class="section-title">ミュートワード</p>
+        <div id="mute-list"></div>
+        <div class="input-row">
+          <input type="text" id="in-mute" placeholder="除外するキーワード">
+          <button class="btn-secondary" id="btn-add-mute">追加</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const KEY_FEEDS  = 'rss_feeds';
+  const KEY_SEARCH = 'rss_search_url';
+  const KEY_MUTE   = 'rss_mute_words';
+  const DEFAULT_FEED = 'https://www.jra.go.jp/rss/news.rss';
+
+  /* ── Fetch helpers ── */
+  function tFetch(url, ms = 12000) {
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), ms);
+    return fetch(url, { signal: ctrl.signal });
+  }
+
+  // 1st: rss2json.com — purpose-built RSS→JSON API, most reliable
+  async function loadViaRss2json(feedUrl) {
+    const r = await tFetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(feedUrl));
+    const j = await r.json();
+    if (j.status !== 'ok') throw new Error('rss2json: ' + (j.message || j.status));
+    if (!j.items?.length) throw new Error('rss2json: 記事0件');
+    const host = hostname(feedUrl);
+    return j.items.map(it => ({
+      title:     it.title?.trim()   || '(タイトルなし)',
+      link:      it.link?.trim()    || '',
+      pubDate:   it.pubDate         || '',
+      source:    host,
+      sourceUrl: feedUrl,
+    }));
+  }
+
+  // 2nd: allorigins.win — raw XML in JSON wrapper
+  async function loadViaAllorigins(feedUrl) {
+    const r = await tFetch('https://api.allorigins.win/get?url=' + encodeURIComponent(feedUrl));
+    const j = await r.json();
+    if (!j?.contents) throw new Error('allorigins: contentsなし');
+    return parseXml(j.contents, feedUrl);
+  }
+
+  // 3rd: corsproxy.io — raw content passthrough
+  async function loadViaCorsProxy(feedUrl) {
+    const r = await tFetch('https://corsproxy.io/?' + encodeURIComponent(feedUrl));
+    return parseXml(await r.text(), feedUrl);
+  }
+
+  function parseXml(xml, feedUrl) {
+    if (!xml || xml.trim().length < 30) throw new Error('レスポンスが短すぎます');
+    const head = xml.trim().slice(0, 120).toLowerCase();
+    if (head.startsWith('<!doctype') || head.startsWith('<html')) {
+      throw new Error('プロキシ経由のアクセスがサイトにブロックされています');
+    }
+    const doc = new DOMParser().parseFromString(xml, 'text/xml');
+    if (doc.querySelector('parsererror')) throw new Error('XMLパースエラー');
+    const items = [...doc.querySelectorAll('item, entry')];
+    if (!items.length) throw new Error('item/entry が0件');
+    const host = hostname(feedUrl);
+    return items.map(item => {
+      const title   = item.querySelector('title')?.textContent?.trim() || '(タイトルなし)';
+      const linkEl  = item.querySelector('link');
+      const link    = (linkEl?.textContent?.trim() || linkEl?.getAttribute('href') || '').trim();
+      const pubDate = (
+        item.querySelector('pubDate')?.textContent ||
+        item.querySelector('published')?.textContent ||
+        item.querySelector('updated')?.textContent || ''
+      ).trim();
+      return { title, link, pubDate, source: host, sourceUrl: feedUrl };
+    });
+  }
+
+  // Main: try each loader in order
+  async function loadFeed(feedUrl) {
+    const loaders = [loadViaRss2json, loadViaAllorigins, loadViaCorsProxy];
+    const errs = [];
+    for (const loader of loaders) {
+      try { return await loader(feedUrl); }
+      catch (e) {
+        if (e.name === 'AbortError') errs.push('タイムアウト');
+        else errs.push(e.message);
+      }
+    }
+    throw new Error(errs.join(' → '));
+  }
+
+  /* ── State ── */
+  let feeds      = [];
+  let searchUrl  = '';
+  let muteWords  = [];
+  let articles   = [];
+  let loading    = false;
+  let lastUpdate = null;
+  let errors     = [];
+
+  /* ── Persistence ── */
+  function load() {
+    try { feeds = JSON.parse(localStorage.getItem(KEY_FEEDS)) || [DEFAULT_FEED]; }
+    catch { feeds = [DEFAULT_FEED]; }
+    if (!Array.isArray(feeds)) feeds = [DEFAULT_FEED];
+
+    searchUrl = localStorage.getItem(KEY_SEARCH) || '';
+
+    try { muteWords = JSON.parse(localStorage.getItem(KEY_MUTE)) || []; }
+    catch { muteWords = []; }
+    if (!Array.isArray(muteWords)) muteWords = [];
+  }
+
+  function saveFeeds()  { localStorage.setItem(KEY_FEEDS,  JSON.stringify(feeds)); }
+  function saveSearch() { localStorage.setItem(KEY_SEARCH, searchUrl); }
+  function saveMute()   { localStorage.setItem(KEY_MUTE,   JSON.stringify(muteWords)); }
+
+  /* ── Utils ── */
+  function esc(str) {
+    const d = document.createElement('div');
+    d.textContent = String(str);
+    return d.innerHTML;
+  }
+
+  function safeHref(url) {
+    try {
+      const u = new URL(url);
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? url : null;
+    } catch { return null; }
+  }
+
+  function hostname(url) {
+    try { return new URL(url).hostname; }
+    catch { return url; }
+  }
+
+  function fmtDate(s) {
+    if (!s) return '';
+    try {
+      const d = new Date(s);
+      if (isNaN(d)) return '';
+      return d.toLocaleString('ja-JP', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+    } catch { return ''; }
+  }
+
+  const NUM_RE = /\b(\d{7}|\d{3})\b/g;
+
+  function linkifyNums(escapedText) {
+    return escapedText.replace(NUM_RE, (_, n) => {
+      if (!searchUrl) {
+        return `<span class="num-inactive" title="設定で検索テンプレートURLを登録するとリンクになります">${n}</span>`;
+      }
+      const resolved = searchUrl.replace(/\{NUMBER\}/gi, n);
+      const href = esc(resolved);
+      return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="num-link">${n}</a>`;
+    });
+  }
+
+  function countNums() {
+    return filtered().reduce((acc, a) => {
+      const m = a.title.match(NUM_RE);
+      return acc + (m ? m.length : 0);
+    }, 0);
+  }
+
+  function isMuted(title) {
+    const t = title.toLowerCase();
+    return muteWords.some(w => t.includes(w.toLowerCase()));
+  }
+
+  function filtered() {
+    return articles.filter(a => !isMuted(a.title));
+  }
+
+  /* ── Fetch all feeds ── */
+  async function fetchAll() {
+    if (loading) return;
+    if (feeds.length === 0) { alert('設定からRSSフィードURLを追加してください'); return; }
+    loading = true;
+    errors  = [];
+
+    const btn = $('btn-refresh');
+    btn.disabled = true;
+    btn.textContent = '取得中…';
+
+    renderList();
+    renderStatus();
+
+    const all = [];
+    await Promise.allSettled(feeds.map(async url => {
+      try {
+        const items = await loadFeed(url);
+        all.push(...items);
+      } catch (e) {
+        errors.push({ url, msg: e.message || '不明なエラー' });
+      }
+    }));
+
+    // Sort newest first
+    all.sort((a, b) => {
+      const ta = new Date(a.pubDate).getTime() || 0;
+      const tb = new Date(b.pubDate).getTime() || 0;
+      return tb - ta;
+    });
+
+    articles   = all;
+    loading    = false;
+    lastUpdate = new Date();
+
+    btn.disabled  = false;
+    btn.textContent = '↻ 全フィードを取得';
+
+    renderList();
+    renderStatus();
+    renderErrors();
+  }
+
+  /* ── Render: article list ── */
+  function renderList() {
+    const el = $('article-list');
+
+    if (loading) {
+      el.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div><span>フィードを取得中…（最大12秒）</span></div>';
+      return;
+    }
+
+    const rows = filtered();
+
+    if (articles.length === 0) {
+      if (errors.length > 0) {
+        // 全フィード失敗 — エラーを目立たせる
+        el.innerHTML = `<div class="fetch-error-panel">
+          <p class="fetch-error-title">⚠ フィードの取得に失敗しました</p>
+          <ul class="fetch-error-list">
+            ${errors.map(e => `<li><span class="fetch-error-url">${esc(hostname(e.url))}</span><span class="fetch-error-msg">${esc(e.msg)}</span></li>`).join('')}
+          </ul>
+          <p class="fetch-error-hint">ヒント: サイトによってはプロキシ経由のアクセスをブロックしています。別のRSS URLをお試しください。</p>
+        </div>`;
+      } else if (lastUpdate) {
+        el.innerHTML = '<div class="empty-state">記事が見つかりませんでした</div>';
+      } else {
+        el.innerHTML = '<div class="empty-state">「全フィードを取得」を押してください</div>';
+      }
+      return;
+    }
+    if (rows.length === 0) {
+      el.innerHTML = '<div class="empty-state">すべての記事がミュートされています</div>';
+      return;
+    }
+
+    el.innerHTML = rows.map(a => {
+      const titleHtml = linkifyNums(esc(a.title));
+      const date      = fmtDate(a.pubDate);
+      const href      = safeHref(a.link);
+      const linkHtml  = href
+        ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="card-link" title="元記事を開く">↗</a>`
+        : `<span class="card-link card-link-dead">↗</span>`;
+
+      return `<div class="card">
+        <span class="feed-badge" title="${esc(a.sourceUrl)}">${esc(a.source)}</span>
+        <span class="card-title">${titleHtml}</span>
+        <span class="card-date">${date}</span>
+        ${linkHtml}
+      </div>`;
+    }).join('');
+  }
+
+  /* ── Render: status bar ── */
+  function renderStatus() {
+    const rows  = filtered();
+    const muted = articles.length - rows.length;
+    $('s-count').textContent   = rows.length.toLocaleString('ja-JP');
+    $('s-muted').textContent   = `ミュート: ${muted}件`;
+    $('s-updated').textContent = lastUpdate
+      ? `最終更新: ${lastUpdate.toLocaleTimeString('ja-JP')}`
+      : '';
+
+    const nc = $('s-numcount');
+    const cnt = countNums();
+    if (cnt > 0) {
+      nc.textContent = `3/7桁数字: ${cnt}件${searchUrl ? ' (リンク有効)' : ' (検索URL未設定)'}`;
+      nc.style.display = '';
+      nc.style.color   = searchUrl ? 'var(--accent)' : 'var(--text-dim)';
+    } else {
+      nc.style.display = 'none';
+    }
+  }
+
+  /* ── Render: error badges ── */
+  function renderErrors() {
+    const el = $('s-errors');
+    el.innerHTML = errors.map(e =>
+      `<span class="err-badge" title="${esc(e.url)}\n${esc(e.msg)}">⚠ ${esc(hostname(e.url))}</span>`
+    ).join('');
+  }
+
+  /* ── Settings modal ── */
+  function openModal() {
+    renderModal();
+    $('modal').classList.add('open');
+  }
+  function closeModal() {
+    // Auto-save search URL on close
+    applySearchUrl($('in-search').value.trim(), false);
+    $('modal').classList.remove('open');
+  }
+
+  function applySearchUrl(val, showBadge = true) {
+    if (val === searchUrl) return;
+    searchUrl = val;
+    saveSearch();
+    renderList();
+    renderStatus();
+    if (showBadge) flashSavedBadge();
+  }
+
+  function flashSavedBadge() {
+    const badge = $('search-saved-badge');
+    badge.style.display = '';
+    clearTimeout(flashSavedBadge._t);
+    flashSavedBadge._t = setTimeout(() => { badge.style.display = 'none'; }, 2000);
+  }
+
+  function updateSearchPreview(val) {
+    const preview = $('search-preview');
+    if (!val) { preview.style.display = 'none'; return; }
+    const sample = val.replace(/\{NUMBER\}/gi, '<strong>1234567</strong> / <strong>123</strong>');
+    preview.innerHTML = `プレビュー: ${sample}`;
+    preview.style.display = '';
+  }
+
+  function renderModal() {
+    // Feeds
+    const fl = $('feeds-list');
+    fl.innerHTML = feeds.length
+      ? feeds.map((url, i) => `
+          <div class="setting-item">
+            <span class="setting-item-text" title="${esc(url)}">${esc(url)}</span>
+            <button class="btn-icon" data-del-feed="${i}" title="削除">×</button>
+          </div>`).join('')
+      : '<p class="list-empty">登録されたフィードがありません</p>';
+
+    // Search URL
+    $('in-search').value = searchUrl;
+    updateSearchPreview(searchUrl);
+    $('search-saved-badge').style.display = 'none';
+
+    // Mute words
+    const ml = $('mute-list');
+    ml.innerHTML = muteWords.length
+      ? muteWords.map((w, i) => `
+          <div class="setting-item">
+            <span class="setting-item-text">${esc(w)}</span>
+            <button class="btn-icon" data-del-mute="${i}" title="削除">×</button>
+          </div>`).join('')
+      : '<p class="list-empty">登録されたミュートワードがありません</p>';
+  }
+
+  function addFeed() {
+    const input = $('in-feed');
+    const url   = input.value.trim();
+    if (!url) return;
+    try { new URL(url); } catch { alert('有効なURLを入力してください'); return; }
+    if (feeds.includes(url)) { alert('このURLはすでに登録されています'); return; }
+    feeds.push(url);
+    saveFeeds();
+    input.value = '';
+    renderModal();
+  }
+
+  function deleteFeed(i) {
+    feeds.splice(i, 1);
+    saveFeeds();
+    renderModal();
+  }
+
+  function saveSearchHandler() {
+    applySearchUrl($('in-search').value.trim(), true);
+    updateSearchPreview($('in-search').value.trim());
+  }
+
+  function addMute() {
+    const input = $('in-mute');
+    const word  = input.value.trim();
+    if (!word) return;
+    if (muteWords.includes(word)) { alert('このワードはすでに登録されています'); return; }
+    muteWords.push(word);
+    saveMute();
+    input.value = '';
+    renderModal();
+    renderList();
+    renderStatus();
+  }
+
+  function deleteMute(i) {
+    muteWords.splice(i, 1);
+    saveMute();
+    renderModal();
+    renderList();
+    renderStatus();
+  }
+
+  /* ── Helper ── */
+  function $(id) { return document.getElementById(id); }
+
+  /* ── Init ── */
+  load();
+  renderStatus();
+
+  /* ── Event listeners ── */
+  $('btn-refresh').addEventListener('click', fetchAll);
+  $('btn-settings').addEventListener('click', openModal);
+  $('btn-close').addEventListener('click', closeModal);
+
+  $('btn-add-feed').addEventListener('click', addFeed);
+  $('in-feed').addEventListener('keydown', e => { if (e.key === 'Enter') addFeed(); });
+
+  // Search URL: auto-save on input (debounced 600ms) + Enter key + live preview
+  let _searchDebounce = null;
+  $('in-search').addEventListener('input', () => {
+    const val = $('in-search').value.trim();
+    updateSearchPreview(val);
+    clearTimeout(_searchDebounce);
+    _searchDebounce = setTimeout(() => applySearchUrl(val, true), 600);
+  });
+  $('in-search').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(_searchDebounce); saveSearchHandler(); } });
+
+  $('btn-add-mute').addEventListener('click', addMute);
+  $('in-mute').addEventListener('keydown', e => { if (e.key === 'Enter') addMute(); });
+
+  // Delegated delete buttons inside modal lists
+  $('feeds-list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-del-feed]');
+    if (btn) deleteFeed(Number(btn.dataset.delFeed));
+  });
+  $('mute-list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-del-mute]');
+    if (btn) deleteMute(Number(btn.dataset.delMute));
+  });
+
+  // Close modal on backdrop click or Escape
+  $('modal').addEventListener('click', e => {
+    if (e.target === $('modal')) closeModal();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeModal();
+  });
+})();
+</script>
+</body>
+</html>

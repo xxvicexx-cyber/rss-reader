@@ -1,0 +1,21 @@
+name = "rss-reader"
+main = "src/index.ts"
+compatibility_date = "2026-05-03"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rss-reader"
+database_id = "f5775b8f-3aff-4847-ae61-9210093f8783"
+
+[assets]
+directory = "./frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Cloudflareアカウント全体のCronトリガー上限(5個)を他プロジェクトで使い切っているため、
+# 自動取得はGitHub Actions(.github/workflows/refresh.yml)から /api/feeds/refresh を
+# 定期的に呼び出す方式で代替している。空きができたら [triggers] crons = ["*/15 * * * *"] を復活可能。
