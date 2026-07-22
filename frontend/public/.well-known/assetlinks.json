@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.workers.itsmyworks.rss_reader.twa",
+      "sha256_cert_fingerprints": [
+        "6B:86:6A:FB:F0:44:26:37:7E:29:D4:38:6D:03:EE:48:9B:91:74:CC:5A:4F:A1:CA:B3:61:BB:2D:9A:FA:EB:DA"
+      ]
+    }
+  }
+]
